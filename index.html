@@ -137,7 +137,8 @@ input[type=text],input[type=date],input[type=month],select{width:100%;min-height
 <script>
 {
 // LINEミニアプリのID（LINE Developersで発行後に入れる）。空のときはLINE連携なしで動く
-const LIFF_ID='2013274303-z6POOXrn';
+const LIFF_IDS={dev:'2013274303-z6POOXrn',prod:'2013274306-WpF4czJ7'};
+const LIFF_ID=new URLSearchParams(location.search).get('env')==='dev'?LIFF_IDS.dev:LIFF_IDS.prod;
 let NAME='ゲスト',LOGIN=false;
 const MODELS=[
 {m:'NX-A2PRO',k:'CFexpress Type A',t:'CFexpress Type A',n:'CFexpress 4.0・VPG800',c:['160GB','320GB','640GB'],w:6},
