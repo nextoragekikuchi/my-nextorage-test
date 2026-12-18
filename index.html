@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Nextorage 試作品</title>
+<meta name="claude:search" content="Nextorageのメモリーカード会員ページの試作品。型番・購入店舗・購入日を登録すると、カードごとの使用年数と保証期限が自動で計算され、円のゲージと節目のお知らせで表示される。使用カメラの登録と、登録状況を集計する管理画面もある。LINEミニアプリを想定した、濃いグレーにNextorageブルーを差したスマホ画面。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Noto+Sans+JP:wght@400;500;700;900&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1B1C1F;--card:#2A2B2F;--card2:#232427;--ink:#F3F3F1;--sub:#A7AAB0;--line:#3C3D42;--tint:#323338;--blue:#0A78B8;--blue2:#008ED2;--link:#4FC3FF;--warn:#F5A524;--warnbg:#2B241B;--bad:#FF6B5F;--badbg:#2D1E1C}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Noto Sans JP',system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+a{color:var(--link)}
+.num{font-family:'Barlow Condensed','Noto Sans JP',sans-serif;font-weight:700;letter-spacing:.01em}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.shell{max-width:440px;margin:0 auto;min-height:100vh;background:var(--bg);display:flex;flex-direction:column;position:relative;overflow:hidden}
+.shell.wide{max-width:1100px}
+.shell::before,.shell::after{content:"";position:absolute;border-radius:50%;border:1px solid #303135;pointer-events:none}
+.shell::before{left:-120px;top:-160px;width:420px;height:420px}.shell::after{left:-60px;top:-100px;width:300px;height:300px}
+.top{padding:10px 20px 8px;position:relative;z-index:1}
+.bar{display:flex;align-items:center;justify-content:space-between;min-height:48px}
+.bar b{font-size:19px;font-weight:900;letter-spacing:.02em}.bar b em{font-style:normal;color:var(--blue2)}
+.bar .back{color:var(--ink);text-decoration:none;font-weight:700;display:flex;align-items:center;gap:6px;min-height:44px}
+.proto{font-size:12px;border:1px solid var(--line);color:var(--sub);border-radius:6px;padding:2px 8px}
+main{flex:1;padding:8px 16px 96px;display:flex;flex-direction:column;gap:12px;position:relative;z-index:1}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border-radius:14px;border:0;background:var(--blue);color:#fff;font-weight:700;text-decoration:none;cursor:pointer;padding:0 16px}
+.btn.ghost{background:transparent;color:var(--link);border:1px solid var(--line)}
+.btn.danger{background:#C4372C;color:#fff}
+.box{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 8px 24px rgba(0,0,0,.3)}
+.muted{color:var(--sub);font-size:13px}
+h2{font-size:20px;margin:0;font-weight:900}
+h3{font-size:16px;margin:0}
+nav.tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:440px;background:#151618;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));z-index:5}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 10px;font-size:12px;color:var(--sub);text-decoration:none;min-height:56px}
+nav.tabs a[aria-current=page]{color:var(--link);font-weight:700}
+nav.tabs svg{width:22px;height:22px}
+.wide nav.tabs{display:none}
+</style>
+<div class="shell" id="shell">
+<header class="top" id="top"></header>
+<main id="app"><p class="muted">読み込み中…</p></main>
+<nav class="tabs" aria-label="メニュー">
+<a href="#cards" data-v="cards"><svg viewBox="0 0 22 22" aria-hidden="true"><rect x="4" y="3" width="14" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 8h6M8 12h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>マイカード</a>
+<a href="#register" data-v="register"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 7v8M7 11h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>登録</a>
+<a href="#notices" data-v="notices"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M5 15V10a6 6 0 0 1 12 0v5l1.5 2h-15z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 19h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>お知らせ</a>
+<a href="#cameras" data-v="cameras"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M3 8h3l2-3h6l2 3h3v10H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="11" cy="12.5" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>カメラ</a>
+</nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="dlg"></div>
+</div>
+
+<style>
+.hero{display:flex;align-items:flex-end;justify-content:space-between;padding:6px 0 10px}
+.hero .big{display:flex;flex-direction:column}
+.hero .big b{font-size:68px;line-height:.9}.hero .big b small{font-size:22px;color:var(--sub);margin-left:4px}
+.pills{display:flex;gap:8px}
+.pill{border-radius:10px;padding:6px 10px;display:flex;flex-direction:column;align-items:center;min-width:76px}
+.pill b{font-size:28px;line-height:1}.pill span{font-size:11px}
+.pill.w{border:1px solid #6A4A1C;background:var(--warnbg)}.pill.w b{color:var(--warn)}.pill.w span{color:#F5C77A}
+.pill.r{border:1px solid #743430;background:var(--badbg)}.pill.r b{color:var(--bad)}.pill.r span{color:#FFA59E}
+.mc{background:linear-gradient(180deg,#2D2E32,#242528);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 8px 24px rgba(0,0,0,.35)}
+.mc.w{border-color:#5E4520}.mc.r{border-color:#6B3530}
+.mc .row{display:flex;gap:16px;align-items:center}
+.mc .name{flex:1;display:flex;flex-direction:column;gap:3px;align-items:flex-start}
+.mdl{font-size:24px;line-height:1.1}
+.badge{font-size:11px;font-weight:700;border-radius:6px;padding:2px 8px;white-space:nowrap;background:var(--link);color:#1B1C1F}
+.badge.w{background:var(--warn)}.badge.r{background:var(--bad)}
+.chip{font-size:11px;border-radius:6px;padding:1px 8px;border:1px solid var(--line);color:var(--sub);display:inline-block;margin:2px 4px 0 0}
+.facts{border-top:1px solid var(--line);padding-top:10px;font-size:13px;color:var(--sub);display:flex;flex-direction:column;gap:2px}
+.facts .u{color:var(--ink)}.facts .r{color:#FFA59E;font-weight:700}
+.acts{display:flex;gap:8px}
+.acts button{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--link);font-weight:700;cursor:pointer}
+.empty{text-align:center;padding:28px 16px}
+.tool{display:flex;gap:12px;align-items:center;text-decoration:none;color:var(--ink);flex-direction:row}
+.tool .ic{width:44px;height:44px;border-radius:12px;background:var(--blue);display:flex;align-items:center;justify-content:center;flex:none}
+.tool span{flex:1;display:flex;flex-direction:column}
+.sec{font-size:15px;font-weight:900;margin:8px 0 0}
+</style>
+
+<style>
+form{display:flex;flex-direction:column;gap:12px}
+label.l{font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px}
+.req{font-size:11px;color:#1B1C1F;background:var(--bad);border-radius:4px;padding:0 6px;font-weight:700}
+.opt{font-size:11px;color:var(--sub);border:1px solid var(--line);border-radius:4px;padding:0 6px}
+input[type=text],input[type=date],input[type=month],select{width:100%;min-height:46px;border-radius:10px;border:1px solid var(--line);background:#1F2023;color:var(--ink);padding:0 12px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:40px;border-radius:999px;border:1px solid var(--line);background:#1F2023;padding:0 14px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--blue);border-color:var(--blue2);color:#fff;font-weight:700}
+.stores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:2px 0 4px 30px}
+.stores button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:#1F2023;cursor:pointer;padding:0 8px}
+.stores button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue2);font-weight:700}
+.models{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.models button{text-align:left;border:1px solid var(--line);background:#1F2023;border-radius:10px;padding:10px;cursor:pointer;min-height:58px;display:flex;flex-direction:column}
+.models button b{font-family:'Barlow Condensed','Noto Sans JP',sans-serif;font-size:19px;line-height:1.1}
+.models button[aria-pressed=true]{border:2px solid var(--blue2);background:#1A2A36}
+.models small{font-size:12px;color:var(--sub)}
+.radio{display:flex;align-items:center;gap:10px;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:#1F2023;cursor:pointer}
+.radio input,.check input{width:20px;height:20px;accent-color:var(--blue2)}
+.check{display:flex;align-items:center;gap:8px;font-size:14px;min-height:40px;cursor:pointer}
+.perk{border:1px solid #1E5A80;background:linear-gradient(180deg,#16324A,#122636);border-radius:14px;padding:12px 16px;display:flex;flex-direction:column}
+.perk b{font-size:15px}.perk span{font-size:12px;color:#B9D9EE}
+.err{color:var(--bad);font-size:13px;font-weight:700}
+.nt{background:linear-gradient(180deg,#2D2E32,#242528);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.nt.r{border-color:#6B3530}.nt.w{border-color:#5E4520}
+.nt .hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.nt b{font-size:15px;line-height:1.5}
+.nt p{margin:0;font-size:14px;color:var(--sub)}
+#toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:9}
+#toast div{background:#F3F3F1;color:#1B1C1F;border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;font-size:14px;box-shadow:0 4px 16px #0008}
+#toast button{background:none;border:0;color:#0A6AA3;font-weight:700;min-height:36px;cursor:pointer}
+#dlg .scrim{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+#dlg .card{background:#2A2B2F;border:1px solid var(--line);border-radius:16px;padding:20px;max-width:360px;width:100%;display:flex;flex-direction:column;gap:12px}
+</style>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.kpi{background:linear-gradient(180deg,#2D2E32,#242528);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpi span{font-size:13px;color:var(--sub)}.kpi b{display:block;font-family:'Barlow Condensed','Noto Sans JP',sans-serif;font-size:40px;color:var(--ink);line-height:1.1}
+.panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.bars{display:flex;flex-direction:column;gap:8px}
+.br{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.5em;gap:8px;align-items:center;font-size:14px}
+.br .t{height:12px;background:#1F2023;border-radius:999px;overflow:hidden}
+.br .t i{display:block;height:100%;background:var(--blue2)}
+.br .t i.w{background:var(--warn)}.br .t i.r{background:var(--bad)}
+.br em{font-style:normal;text-align:right;font-weight:700;font-family:'Barlow Condensed','Noto Sans JP',sans-serif;font-size:17px}
+.src{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+</style>
+
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+{
+// LINEミニアプリのID（LINE Developersで発行後に入れる）。空のときはLINE連携なしで動く
+const LIFF_ID='';
+let NAME='ゲスト',LOGIN=false;
+const MODELS=[
+{m:'NX-A2PRO',k:'CFexpress Type A',t:'CFexpress Type A',n:'CFexpress 4.0・VPG800',c:['160GB','320GB','640GB'],w:6},
+{m:'NX-A1PRO',k:'CFexpress Type A',t:'CFexpress Type A',n:'VPG400',c:['40GB','80GB','160GB','320GB','640GB'],w:4},
+{m:'NX-A2AE',k:'CFexpress Type A',t:'CFexpress Type A',n:'CFexpress 4.0・VPG400',c:['500GB','1000GB','2000GB'],w:8},
+{m:'NX-A2SE',k:'CFexpress Type A',t:'CFexpress Type A',n:'CFexpress 4.0・VPG200',c:['256GB','512GB','1024GB'],w:12},
+{m:'NX-A1SE',k:'CFexpress Type A',t:'CFexpress Type A',n:'VPG200',c:['480GB','960GB','1920GB'],w:6},
+{m:'NX-B2PRO+',k:'CFexpress Type B',t:'CFexpress Type B',n:'CFexpress 4.0・VPG1600',c:['660GB','1330GB'],w:3},
+{m:'NX-B2PRO',k:'CFexpress Type B',t:'CFexpress Type B',n:'VPG400',c:['165GB','330GB','660GB','1330GB'],w:10},
+{m:'NX-B1PRO',k:'CFexpress Type B',t:'CFexpress Type B',n:'VPG400',c:['165GB','330GB','660GB','1330GB'],w:5},
+{m:'NX-B3AE',k:'CFexpress Type B',t:'CFexpress Type B',n:'CFexpress 4.0・VPG400',c:['500GB','1000GB','2000GB'],w:5},
+{m:'NX-B3SE',k:'CFexpress Type B',t:'CFexpress Type B',n:'CFexpress 4.0',c:['256GB','512GB','1024GB'],w:14},
+{m:'NX-B2SE',k:'CFexpress Type B',t:'CFexpress Type B',n:'生産終了',c:['128GB','256GB','512GB'],eol:1,w:6},
+{m:'NX-B1SE',k:'CFexpress Type B',t:'CFexpress Type B',n:'生産終了',c:['128GB','256GB'],eol:1,w:4},
+{m:'NX-F2PRO',k:'SD',t:'SDXC UHS-II',n:'UHS-II・V90',c:['64GB','128GB','256GB'],w:9},
+{m:'NX-F2AE',k:'SD',t:'SDXC UHS-II',n:'UHS-II・V90',c:['256GB','512GB','1TB'],w:4},
+{m:'NX-F2SE',k:'SD',t:'SDXC UHS-II',n:'UHS-II・V60',c:['128GB','256GB','512GB'],w:7},
+{m:'NX-F2CL',k:'SD',t:'SDXC UHS-I',n:'UHS-I・V30',c:['128GB','256GB','512GB'],w:5},
+{m:'NRS-H RIGID',k:'SD',t:'SDXC UHS-I',n:'UHS-I・ライトプロテクトスイッチなし',c:['64GB','128GB','256GB'],w:2},
+{m:'NFS-M',k:'SD',t:'SDXC/SDHC UHS-I',n:'生産終了',c:['32GB','64GB','128GB','256GB'],eol:1,w:2},
+{m:'NF1A',k:'SD',t:'SDXC UHS-I',n:'生産終了',c:['128GB','256GB','512GB'],eol:1,w:2},
+{m:'NX-M2SE',k:'microSD',t:'microSDXC UHS-II',n:'UHS-II・V60',c:['128GB','256GB','512GB'],w:2},
+{m:'NX-M2CL',k:'microSD',t:'microSDXC UHS-I',n:'UHS-I・V30',c:['128GB','256GB','512GB','1TB'],w:2},
+{m:'Gシリーズ EX',k:'microSD',t:'microSDXC Express',n:'microSDXC Express',c:['128GB','256GB','512GB','1TB'],w:1},
+{m:'Gシリーズ LE',k:'microSD',t:'microSDXC UHS-I',n:'UHS-I・V30・A1',c:['128GB','256GB','512GB'],w:1},
+{m:'Gシリーズ',k:'microSD',t:'microSDXC UHS-I',n:'UHS-I・V30・A2・SDアダプタ付き',c:['128GB','256GB','512GB','1TB'],w:1},
+{m:'NUS-M',k:'microSD',t:'microSDXC/SDHC UHS-I',n:'生産終了',c:['32GB','64GB','128GB','256GB'],eol:1,w:1}];
+const TYPES=['CFexpress Type A','CFexpress Type B','SD','microSD'];
+const kindOf=m=>(MODELS.find(x=>x.m===m)||{}).k||'CFexpress Type A';
+const STORES=['ヨドバシカメラ','ビックカメラ','マップカメラ','フジヤカメラ','三星カメラ','カメラのさくらや'];
+const SHOPN={'量販店':'家電量販店・カメラ店','公式ストア':'Nextorage公式ストア'};
+const MAKERS=['ソニー','キヤノン','ニコン','富士フイルム','パナソニック','OM SYSTEM','ライカ','シグマ','その他'];
+const KEY='mynx.v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+let S={cards:[],cameras:[]},storeOK=true;
+try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);S.cards=d.cards||[];S.cameras=d.cameras||[]}}catch(e){storeOK=false}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){storeOK=false}};
+
+const T=(()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())})();
+const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c||1)};
+const addM=(d,n)=>new Date(d.getFullYear(),d.getMonth()+n,d.getDate());
+const mdiff=(a,b)=>(b.getFullYear()-a.getFullYear())*12+(b.getMonth()-a.getMonth())-(b.getDate()<a.getDate()?1:0);
+const two=n=>String(n).padStart(2,'0');
+const fd=d=>`${d.getFullYear()}/${two(d.getMonth()+1)}/${two(d.getDate())}`;
+const iso=d=>`${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}`;
+const ym=m=>`${Math.floor(m/12)}年${m%12}か月`;
+const typeOf=m=>(MODELS.find(x=>x.m===m)||{}).t||'';
+
+function calc(c){
+ const b=pd(c.date),m=Math.max(0,mdiff(b,T));
+ const wEnd=addM(b,c.refurb?6:63),left=mdiff(T,wEnd),wOver=T>=wEnd;
+ let lv='',badge;
+ if(m>=60){lv='r';badge='買い替え推奨'}
+ else if(m>=48){lv='w';badge=`あと${60-m}か月`}
+ else badge=`${Math.floor(m/12)+1}年目`;
+ const goal=m>=60?'目安 5年に到達':`目安 5年まであと${ym(60-m)}`;
+ return{b,m,wEnd,left,wOver,lv,badge,goal,pct:Math.min(100,Math.max(2,m/60*100))};
+}
+const shopLabel=c=>c.shop==='量販店'?(c.store||'家電量販店・カメラ店'):(SHOPN[c.shop]||c.shop);
+const caps=m=>[...((MODELS.find(x=>x.m===m)||{}).c||[]),'分からない'];
+const camLabel=id=>{const k=S.cameras.find(x=>x.id===id);return k?`${k.maker} ${k.model}`.trim():''};
+const icon=t=>t.startsWith('micro')?'<svg width="40" height="52" viewBox="0 0 44 56" aria-hidden="true"><path d="M10 8h18l6 6v6l-2 2v28H10z" fill="#1F2933"/><rect x="14" y="26" width="14" height="16" rx="2" fill="#008ED2"/></svg>':t.includes('Type A')?'<svg width="40" height="52" viewBox="0 0 44 56" aria-hidden="true"><rect x="6" y="6" width="32" height="44" rx="4" fill="#2B3440"/><rect x="11" y="16" width="22" height="22" rx="2" fill="#F5C518"/></svg>':t.includes('Type B')?'<svg width="40" height="52" viewBox="0 0 44 56" aria-hidden="true"><rect x="2" y="2" width="40" height="52" rx="4" fill="#2B3440"/><rect x="8" y="14" width="28" height="30" rx="2" fill="#008ED2"/><path d="M30 6l4 6h-8z" fill="#9AA5B1"/></svg>':'<svg width="40" height="52" viewBox="0 0 44 56" aria-hidden="true"><path d="M6 2h22l14 14v36a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#1F2933"/><rect x="9" y="22" width="26" height="24" rx="2" fill="#008ED2"/></svg>';
+
+function sample(){
+ const ids=[uid(),uid()];
+ S.cameras=[{id:ids[0],maker:'ソニー',model:'α7 IV'},{id:ids[1],maker:'ソニー',model:'FX3'}];
+ const d=(y,m,dd)=>iso(new Date(T.getFullYear()-y,T.getMonth()-m,T.getDate()-dd));
+ S.cards=[
+ {id:uid(),model:'NX-F2PRO',cap:'128GB',shop:'量販店',store:'ヨドバシカメラ',date:d(5,0,20),nick:'サブ機',cam:ids[1],refurb:false},
+ {id:uid(),model:'NX-B2PRO',cap:'330GB',shop:'Amazon',date:d(4,4,8),nick:'予備',cam:'',refurb:false},
+ {id:uid(),model:'NX-A2SE',cap:'512GB',shop:'量販店',store:'ビックカメラ',date:d(2,7,3),nick:'スロット1',cam:ids[0],refurb:false},
+ {id:uid(),model:'NX-A2AE',cap:'500GB',shop:'公式ストア',date:d(0,2,12),nick:'スロット2',cam:ids[0],refurb:true}];
+ save();
+}
+
+function header(v){
+ const top=$('#top');
+ if(v==='cards'){
+  const cs=S.cards.map(calc);
+  top.innerHTML=`<div class="bar"><b>My <em>Nextorage</em></b><span class="proto">試作品</span></div>
+  <p class="muted" style="margin:0">${esc(NAME)} さん${LOGIN?`<button type="button" id="login" class="btn ghost" style="min-height:36px;display:inline-flex;margin-left:8px;padding:0 10px;font-size:13px">LINEでログイン</button>`:''}</p><div class="hero"><div class="big"><span class="muted">登録カード</span><b class="num">${S.cards.length}<small>枚</small></b></div>
+  <div class="pills"><div class="pill w"><b class="num">${cs.filter(c=>c.lv==='w').length}</b><span>あと1年未満</span></div><div class="pill r"><b class="num">${cs.filter(c=>c.lv==='r').length}</b><span>買い替え推奨</span></div></div></div>`;
+ }else{
+  const t={register:edit?'カードを編集':'製品を登録する',notices:'お知らせ',cameras:'お使いのカメラ',admin:'管理画面（集計）'}[v];
+  top.innerHTML=`<div class="bar"><a class="back" href="#cards">‹ <b>${t}</b></a><span class="proto">試作品</span></div>`;
+ }
+}
+const ring=k=>{const C=263.9,p=Math.min(1,k.m/60),col=k.lv==='r'?'#FF5A4F':k.lv==='w'?'#F5A524':'#008ED2';return`<svg width="100" height="100" viewBox="0 0 100 100" role="img" aria-label="使用${ym(k.m)}、${k.goal}" style="flex:none"><circle cx="50" cy="50" r="42" fill="none" stroke="#3A3B40" stroke-width="8"/><circle cx="50" cy="50" r="42" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(C*Math.max(p,.02)).toFixed(1)} ${C}" transform="rotate(-90 50 50)"/><text x="50" y="53" text-anchor="middle" font-family="Barlow Condensed, sans-serif" font-weight="700" font-size="32" fill="#FFFFFF">${(k.m/12).toFixed(1)}</text><text x="50" y="70" text-anchor="middle" font-size="11" fill="#A7AAB0">年 使用</text></svg>`};
+
+function vCards(){
+ if(!S.cards.length)return`<div class="box empty"><h2>まだカードがありません</h2><p class="muted">型番・購入店舗・購入日を入れると、使用年数と保証期限が自動で出ます。</p><a class="btn" href="#register">最初のカードを登録する</a><button class="btn ghost" id="demo" type="button">サンプルを入れて試す</button></div>${vTools()}`;
+ const list=S.cards.map(c=>({c,k:calc(c)})).sort((a,b)=>b.k.m-a.k.m);
+ return`<a class="btn" href="#register">＋ 製品を登録する</a><p class="muted">使用期間の長い順（${fd(T)}時点）</p>`+list.map(({c,k})=>{
+  const t=typeOf(c.model),cam=camLabel(c.cam);
+  return`<article class="mc ${k.lv}"><div class="row">${ring(k)}<div class="name"><span class="badge ${k.lv}">${k.badge}</span><b class="mdl num">${esc(c.model)}${c.cap&&c.cap!=='分からない'?' '+esc(c.cap):''}</b><span class="muted">${esc([c.nick,t].filter(Boolean).join(' ／ '))}</span><div>${c.refurb?'<span class="chip">認定整備品</span>':''}${cam?`<span class="chip">${esc(cam)}</span>`:''}</div></div></div>
+  <div class="facts"><span class="u">使用 ${ym(k.m)}・${k.goal}</span><span>購入：${c.dateApprox?fd(k.b).slice(0,7)+'頃':fd(k.b)}（${esc(shopLabel(c))}）</span><span class="${!k.wOver&&k.left<6?'r':''}">保証：${fd(k.wEnd)}まで${k.wOver?'（終了）':k.left<6?`（残り約${Math.max(0,k.left)}か月）`:''}・${c.refurb?'整備品3か月＋延長3か月':'5年＋延長3か月'}</span></div>
+  <div class="acts"><button type="button" data-edit="${c.id}">編集</button><button type="button" data-del="${c.id}">削除</button></div></article>`}).join('')+vTools();
+}
+function vTools(){return`<p class="sec">サポートツール</p>
+ <a class="box tool" href="https://www.nextorage.net/mcfr/"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M4 4v5h5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><b>メモリーカード ファイルレスキュー</b><small class="muted">読めなくなった・消した写真や動画の復元に。Windows／Mac</small></span>›</a>
+ <a class="box tool" href="https://www.nextorage.net/n-pit/"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5a4 4 0 0 0-5 5L4 16l4 4 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.5z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></span><span><b>N-pit</b><small class="muted">CFexpressカードの物理フォーマットとファームウェア更新に。Windows</small></span>›</a>
+ <a class="muted" href="#admin" style="text-align:center;padding:12px">管理画面（集計）を見る ›</a>`}
+
+let edit=null,F={};
+function blank(){return{type:'CFexpress Type A',model:'',cap:'',shop:'',store:'',date:'',dateApprox:false,nick:'',cam:'',refurb:false}}
+function vRegister(){
+ const f=F,list=MODELS.filter(x=>x.k===f.type);
+ return`<div class="perk"><b>登録で保証を3か月延長</b><span>新品は5年3か月、認定整備品は6か月に</span></div>
+ <form id="fm" novalidate>
+ <div class="box"><label class="l" for="q">1. 型番 <span class="req">必須</span></label>
+ <p class="muted">型番と容量は公式サイトの製品一覧（生産終了品を含む）から作っています。本番ではパッケージのバーコード読み取りにも対応する想定です</p>
+ <div class="seg" role="group" aria-label="カードの種類">${TYPES.map(t=>`<button type="button" data-type="${t}" aria-pressed="${f.type===t}">${t.replace('CFexpress ','')}</button>`).join('')}</div>
+ <div class="models">${list.map(x=>`<button type="button" data-model="${x.m}" aria-pressed="${f.model===x.m}"><b>${x.m}</b><small>${x.eol?'生産終了・'+x.t:x.n}</small></button>`).join('')}</div>
+ <label class="muted" for="cap">容量（任意）</label>${f.model?`<select id="cap"><option value="">選ぶ</option>${caps(f.model).map(c=>`<option ${f.cap===c?'selected':''}>${c}</option>`).join('')}</select>`:'<select id="cap" disabled><option>先に型番を選んでください</option></select>'}</div>
+ <fieldset class="box" style="margin:0"><legend class="l" style="float:left;padding:0">2. 購入店舗 <span class="req">必須</span></legend>
+ ${['Amazon','量販店','公式ストア','その他'].map((s,i)=>`<label class="radio"><input type="radio" name="shop" id="shop${i}" value="${s}" ${f.shop===s?'checked':''}>${SHOPN[s]||s}</label>${s==='量販店'&&f.shop==='量販店'?`<div class="stores" role="group" aria-label="店名">${STORES.map(x=>`<button type="button" data-store="${x}" aria-pressed="${f.store===x}">${x}</button>`).join('')}</div>`:''}`).join('')}
+ <label class="check"><input type="checkbox" id="refurb" ${f.refurb?'checked':''}>認定整備品として購入した</label></fieldset>
+ <div class="box"><label class="l" for="${f.dateApprox?'dm':'dd'}">3. 購入日 <span class="req">必須</span></label>
+ ${f.dateApprox?`<input type="month" id="dm" value="${esc(f.date.slice(0,7))}" max="${iso(T).slice(0,7)}">`:`<input type="date" id="dd" value="${esc(f.date)}" max="${iso(T)}">`}
+ <label class="check"><input type="checkbox" id="approx" ${f.dateApprox?'checked':''}>日付が分からない（年と月だけで登録）</label>
+ <p class="muted">使用年数と保証期限の計算に使います</p></div>
+ <div class="box"><label class="l" for="nick">4. 呼び名 <span class="opt">任意</span></label>
+ <input type="text" id="nick" value="${esc(f.nick)}" placeholder="例：メイン機 スロット1" maxlength="30">
+ <div class="seg">${['メイン機','サブ機','予備'].map(s=>`<button type="button" data-nick="${s}" aria-pressed="false">${s}</button>`).join('')}</div>
+ <label class="muted" for="cam">使うカメラ（任意）</label><select id="cam"><option value="">選ばない</option>${S.cameras.map(k=>`<option value="${k.id}" ${f.cam===k.id?'selected':''}>${esc(k.maker+' '+k.model)}</option>`).join('')}</select>
+ <a href="#cameras" class="muted">カメラを登録・編集する ›</a></div>
+ <p class="err" id="err" hidden></p>
+ <button class="btn" type="submit">${edit?'変更を保存する':'登録する'}</button>
+ ${edit?'<a class="btn ghost" href="#cards">やめる</a>':''}
+ <p class="muted">保証をご利用の際は、レシートまたは注文履歴の画面をご用意ください。</p>
+ </form>`;
+}
+
+function notices(){
+ const out=[];
+ S.cards.forEach(c=>{
+  const k=calc(c),nm=`${c.model}${c.nick?'（'+c.nick+'）':''}`;
+  const y=Math.floor(k.m/12);
+  if(k.m>=60){out.push({d:addM(k.b,60),lv:'r',tag:'買い替え推奨',t:`${nm}が使用5年を迎えました`,p:k.wOver?'保証は終了しています。大切な撮影の前に、新しいカードへの切り替えをご検討ください。':`保証は${fd(k.wEnd)}まで残っています。大切な撮影の前に、新しいカードへの切り替えをご検討ください。`,a:['公式ストアを見る','https://store.nextorage.net/collections/all']})}
+  else if(k.m>=48){out.push({d:addM(k.b,48),lv:'w',tag:'目安まであと1年',t:`${nm}が5年目に入りました`,p:'目安の5年まであと1年です。予備カードの用意や、バックアップの方法を見直しておくと安心です。'})}
+  if(y>=1&&y<5){const ad=addM(k.b,y*12);out.push({d:ad,lv:'',tag:'購入記念日',t:`${nm}は${fd(ad)}で${y}年になりました`,p:'いつもご愛用ありがとうございます。長く安心して使うために、撮影前のフォーマットを習慣にしましょう。'})}
+  if(!k.wOver&&k.left<3){out.push({d:addM(k.wEnd,-3),lv:'w',tag:'保証終了まで3か月',t:`${nm}の保証は${fd(k.wEnd)}までです`,p:'保証期間中の点検や交換のご相談はお早めに。'})}
+  if(typeOf(c.model).startsWith('CFexpress')&&k.m<12){out.push({d:k.b,lv:'',tag:'使い方',t:`${nm}をご登録いただきありがとうございます`,p:'CFexpressカードのファームウェア更新と物理フォーマットは、N-pitで行えます。',a:['N-pitを見る','https://www.nextorage.net/n-pit/']})}
+ });
+ return out.filter(n=>n.d<=T).sort((a,b)=>b.d-a.d);
+}
+function vNotices(){
+ const ns=notices();
+ if(!ns.length)return`<div class="box empty"><h2>お知らせはまだありません</h2><p class="muted">カードを登録すると、購入記念日や保証期限のお知らせがここに届きます。</p><a class="btn" href="#register">カードを登録する</a></div>`;
+ return`<p class="muted">登録カードの内容から自動で作っています（本番ではLINEにも届く想定）</p>`+ns.map(n=>`<article class="nt ${n.lv}"><div class="hd"><span class="badge ${n.lv}">${n.tag}</span><span class="muted">${fd(n.d)}</span></div><b>${esc(n.t)}</b><p>${esc(n.p)}</p>${n.a?`<a href="${n.a[1]}" style="font-weight:700">${n.a[0]} ›</a>`:''}</article>`).join('');
+}
+
+function vCameras(){
+ return`<div class="box"><h2>お使いのカメラ</h2><p class="muted">登録しておくと、カードに「どのカメラで使っているか」を付けられます。本番では、新しいカメラに合うカードのご案内にも使う想定です。</p>
+ ${S.cameras.length?S.cameras.map(k=>`<div class="radio" style="justify-content:space-between;cursor:default"><span>${esc(k.maker)} <b>${esc(k.model)}</b></span><button type="button" class="btn ghost" style="min-height:40px" data-camdel="${k.id}">削除</button></div>`).join(''):'<p class="muted">まだ登録されていません</p>'}</div>
+ <form id="cf" class="box" novalidate><h3>カメラを追加</h3>
+ <label class="muted" for="mk">メーカー</label><select id="mk">${MAKERS.map(m=>`<option>${m}</option>`).join('')}</select>
+ <label class="muted" for="md">機種名</label><input type="text" id="md" placeholder="例：α7 IV、EOS R5、Z 8" maxlength="30">
+ <p class="err" id="cerr" hidden></p><button class="btn" type="submit">追加する</button></form>`;
+}
+
+let adminSrc='sample';
+function sampleMembers(){
+ let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+ const pick=(a,w)=>{let x=r()*w.reduce((p,q)=>p+q,0);for(let i=0;i<a.length;i++){if((x-=w[i])<0)return a[i]}return a[0]};
+ const cards=[];
+ for(let u=0;u<120;u++){const n=1+Math.floor(r()*3),mk=pick(MAKERS,[52,14,12,9,5,3,2,1,2]);
+  for(let i=0;i<n;i++){const m=pick(MODELS.map(x=>x.m),MODELS.map(x=>x.w||1));const mo=Math.floor(r()*74);
+   cards.push({u,model:m,shop:pick(['Amazon','量販店','公式ストア','その他'],[52,33,10,5]),date:iso(addM(T,-mo)),refurb:false,maker:mk})}}
+ return{members:120,cards};
+}
+function agg(rows){const m={};rows.forEach(k=>m[k]=(m[k]||0)+1);return Object.entries(m).sort((a,b)=>b[1]-a[1])}
+function bars(list,cls){const mx=Math.max(1,...list.map(x=>x[1])),tot=list.reduce((p,q)=>p+q[1],0)||1;return`<div class="bars">${list.map(([k,v],i)=>`<div class="br"><span>${esc(k)}</span><span class="t"><i class="${typeof cls==='function'?cls(k,i):''}" style="width:${v/mx*100}%"></i></span><em>${Math.round(v/tot*100)}%</em></div>`).join('')}</div>`}
+function vAdmin(){
+ let cards,members;
+ if(adminSrc==='sample'){const d=sampleMembers();cards=d.cards;members=d.members}
+ else{cards=S.cards.map(c=>({...c,maker:(S.cameras.find(k=>k.id===c.cam)||{}).maker||'未登録'}));members=S.cards.length?1:0}
+ const ks=cards.map(c=>({c,k:calc(c)}));
+ const avg=ks.length?ks.reduce((p,q)=>p+q.k.m,0)/ks.length/12:0;
+ const yb=['1年未満','1〜2年','2〜3年','3〜4年','4〜5年','5年以上'];
+ const years=yb.map((b,i)=>[b,ks.filter(x=>Math.min(5,Math.floor(x.k.m/12))===i).length]);
+ const shops=agg(cards.map(c=>c.shop==='量販店'?'量販店・カメラ店':c.shop));
+ const models=agg(cards.map(c=>c.model)).slice(0,8);
+ const makers=agg(cards.map(c=>c.maker));
+ return`<div class="src" role="group" aria-label="集計するデータ"><span class="muted">集計するデータ：</span><div class="seg"><button type="button" data-src="sample" aria-pressed="${adminSrc==='sample'}">サンプル（120人）</button><button type="button" data-src="mine" aria-pressed="${adminSrc==='mine'}">このブラウザの登録</button></div></div>
+ ${adminSrc==='sample'?'<p class="muted">サンプルは説明用に作った架空のデータです。本番では全会員の登録が集まります。</p>':'<p class="muted">試作品では登録がこのブラウザにだけ保存されるため、あなたの登録分だけを集計しています。</p>'}
+ <div class="kpis"><div class="kpi"><span>会員数</span><b>${members}</b></div><div class="kpi"><span>登録カード</span><b>${cards.length}</b></div><div class="kpi"><span>平均使用年数</span><b>${avg.toFixed(1)}年</b></div><div class="kpi"><span>買い替え推奨（5年以上）</span><b style="color:var(--bad)">${years[5][1]}枚</b></div></div>
+ <div class="panels">
+ <div class="box"><h3>使用年数別</h3><p class="muted">4年以上が「買い替え案内」の対象</p>${bars(years,k=>k==='5年以上'?'r':k==='4〜5年'?'w':'')}</div>
+ <div class="box"><h3>購入店舗別</h3><p class="muted">Amazon・量販店・カメラ店の購入者が見えるようになる</p>${bars(shops)}</div>
+ <div class="box"><h3>型番別（上位8）</h3>${bars(models)}</div>
+ <div class="box"><h3>カメラのメーカー別</h3><p class="muted">メーカー別の配信に使える</p>${bars(makers)}</div>
+ </div>`;
+}
+
+let last=null;
+function toast(msg,undo){const t=$('#toast');t.innerHTML=`<div><span>${esc(msg)}</span>${undo?'<button type="button" id="undo">元に戻す</button>':''}</div>`;clearTimeout(toast.h);toast.h=setTimeout(()=>t.innerHTML='',5000)}
+function ask(msg,ok){$('#dlg').innerHTML=`<div class="scrim"><div class="card" role="dialog" aria-modal="true" aria-label="確認"><b>${esc(msg)}</b><button class="btn danger" type="button" id="dok">削除する</button><button class="btn ghost" type="button" id="dno">やめる</button></div></div>`;$('#dok').onclick=()=>{$('#dlg').innerHTML='';ok()};$('#dno').onclick=()=>$('#dlg').innerHTML='';$('#dok').focus()}
+
+function route(){
+ let v=(location.hash||'#cards').slice(1);
+ if(!['cards','register','notices','cameras','admin'].includes(v))v='cards';
+ if(v!=='register')edit=null;
+ if(v==='register'&&!F.__keep){const c=edit&&S.cards.find(x=>x.id===edit);F=c?{...blank(),...c,date:c.dateApprox?c.date.slice(0,7):c.date,type:kindOf(c.model)}:blank()}
+ delete F.__keep;
+ $('#shell').classList.toggle('wide',v==='admin');
+ header(v);
+ $('#app').innerHTML={cards:vCards,register:vRegister,notices:vNotices,cameras:vCameras,admin:vAdmin}[v]()+(storeOK?'':'<p class="err">このブラウザでは保存ができないため、ページを閉じると登録が消えます。</p>');
+ document.querySelectorAll('nav.tabs a').forEach(a=>a.dataset.v===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ window.scrollTo(0,0);
+}
+function rerender(){F.__keep=1;const y=scrollY;route();scrollTo(0,y)}
+
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button,a');if(!b)return;
+ if(b.id==='login'){try{window.liff.login()}catch(_){}}
+ else if(b.id==='demo'){sample();route();toast('サンプルのカードを4枚入れました')}
+ else if(b.dataset.edit){edit=b.dataset.edit;F.__keep=0;if(location.hash==='#register')route();else location.hash='#register'}
+ else if(b.dataset.del){const c=S.cards.find(x=>x.id===b.dataset.del);ask(`${c.model}${c.nick?'（'+c.nick+'）':''}を削除しますか？`,()=>{last={c,i:S.cards.indexOf(c)};S.cards=S.cards.filter(x=>x!==c);save();route();toast('カードを削除しました',true)})}
+ else if(b.id==='undo'&&last){S.cards.splice(last.i,0,last.c);last=null;save();route();$('#toast').innerHTML=''}
+ else if(b.dataset.type){F.type=b.dataset.type;F.model='';rerender()}
+ else if(b.dataset.model){F.model=b.dataset.model;if(!caps(F.model).includes(F.cap))F.cap='';rerender()}
+ else if(b.dataset.store){F.store=b.dataset.store;rerender()}
+ else if(b.dataset.nick){F.nick=b.dataset.nick;$('#nick').value=F.nick}
+ else if(b.dataset.camdel){S.cameras=S.cameras.filter(k=>k.id!==b.dataset.camdel);S.cards.forEach(c=>{if(c.cam===b.dataset.camdel)c.cam=''});save();route()}
+ else if(b.dataset.src){adminSrc=b.dataset.src;route()}
+});
+document.addEventListener('change',e=>{
+ const t=e.target;
+ if(t.name==='shop'){F.shop=t.value;if(t.value==='量販店'&&!F.store)F.store='';if(t.value==='公式ストア')F.refurb=true;rerender()}
+ else if(t.id==='cap')F.cap=t.value;
+ else if(t.id==='refurb')F.refurb=t.checked;
+ else if(t.id==='cam')F.cam=t.value;
+ else if(t.id==='approx'){F.dateApprox=t.checked;F.date=F.date?(t.checked?F.date.slice(0,7):F.date.slice(0,7)+'-01'):'';rerender()}
+ else if(t.id==='dd')F.date=t.value;
+ else if(t.id==='dm')F.date=t.value;
+});
+document.addEventListener('input',e=>{if(e.target.id==='nick')F.nick=e.target.value});
+document.addEventListener('submit',e=>{
+ e.preventDefault();
+ if(e.target.id==='fm'){
+  const er=[];if(!F.model)er.push('型番を選んでください');if(!F.shop)er.push('購入店舗を選んでください');else if(F.shop==='量販店'&&!F.store)er.push('お店の名前を選んでください');if(!F.date)er.push('購入日を入れてください');
+  const dt=F.date&&pd(F.dateApprox?F.date+'-01':F.date);if(dt&&dt>T)er.push('購入日が未来になっています');
+  if(er.length){const x=$('#err');x.textContent=er.join('／');x.hidden=false;x.scrollIntoView({block:'center'});return}
+  const c={id:edit||uid(),model:F.model,cap:F.cap,shop:F.shop,store:F.shop==='量販店'?F.store:'',date:F.dateApprox?F.date+'-01':F.date,dateApprox:F.dateApprox,nick:F.nick.trim(),cam:F.cam,refurb:F.refurb};
+  if(edit)S.cards=S.cards.map(x=>x.id===edit?c:x);else S.cards.push(c);
+  save();const was=edit;edit=null;location.hash='#cards';toast(was?'変更を保存しました':'カードを登録しました。保証が3か月延長されます');
+ }
+ if(e.target.id==='cf'){
+  const md=$('#md').value.trim();if(!md){const x=$('#cerr');x.textContent='機種名を入れてください';x.hidden=false;return}
+  S.cameras.push({id:uid(),maker:$('#mk').value,model:md});save();route();toast('カメラを追加しました');
+ }
+});
+addEventListener('hashchange',route);
+const H=window.claude?.hot;
+H?.snapshot?.(()=>({F,edit}));
+if(H?.ready)H.ready(d=>{if(d&&d.F){F={...d.F,__keep:1};edit=d.edit||null}route()});else route();
+if(LIFF_ID&&window.liff){liff.init({liffId:LIFF_ID}).then(async()=>{if(liff.isLoggedIn()){try{const pr=await liff.getProfile();NAME=pr.displayName||NAME}catch(_){}LOGIN=false}else{LOGIN=!liff.isInClient()}route()}).catch(()=>{})}
+}
+</script>
+</body>
+</html>
