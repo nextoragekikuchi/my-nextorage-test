@@ -144,6 +144,12 @@ input[type=text],input[type=date],input[type=month],select{width:100%;min-height
 .prize{border:2px solid #C9A227;background:linear-gradient(180deg,#3A3220,#26221A);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:8px;width:100%;align-items:center}
 .prize .big{font-family:'Barlow Condensed','Noto Sans JP',sans-serif;font-size:34px;font-weight:700;color:#F5C518;line-height:1.1}
 .code{border:1px dashed #C9A227;border-radius:10px;padding:10px 14px;font-size:15px;color:#F3F3F1;width:100%}
+.chks{display:flex;flex-direction:column;gap:8px;width:100%}
+.chk{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#1F2023;text-decoration:none;color:var(--ink);text-align:left;min-height:56px}
+.chk .mark{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);flex:none;display:flex;align-items:center;justify-content:center}
+.chk.done{border-color:#1E5A80}.chk.done .mark{background:var(--link);border-color:var(--link)}
+.chk .t{flex:1;display:flex;flex-direction:column}.chk .t small{font-size:12px;color:var(--sub)}
+.chk .st{font-size:12px;font-weight:700;color:var(--link);white-space:nowrap}.chk.done .st{color:var(--sub)}
 .testbar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .testbar button{min-height:40px;border-radius:10px;border:1px dashed var(--line);background:transparent;color:var(--sub);padding:0 12px;cursor:pointer}
 </style>
@@ -156,7 +162,10 @@ const LIFF_IDS={dev:'2013274303-z6POOXrn',prod:'2013274306-WpF4czJ7'};
 const LIFF_ID=new URLSearchParams(location.search).get('env')==='dev'?LIFF_IDS.dev:LIFF_IDS.prod;
 let NAME='ゲスト',LOGIN=false,UID='guest';
 const TEST=/[?&]env=dev/.test(location.search)||location.hash==='#gacha-test';
-const WIN_RATE=0.01; // 試作品：スマホ内で1%判定。本番はサーバーで「100人ごとに必ず1人」
+const WIN_RATE=0.002; // 試作品：スマホ内で0.2%（500人に1人）判定。本番はサーバーで「500人ごとに必ず1人」
+const GENDERS=['男性','女性','その他','回答しない'];
+const AGES=['10代以下','20代','30代','40代','50代','60代','70代以上'];
+const SENSORS=['フルサイズ','APS-C','マイクロフォーサーズ','中判','1インチ以下','分からない'];
 const MODELS=[
 {m:'NX-A2PRO',k:'CFexpress Type A',t:'CFexpress Type A',n:'CFexpress 4.0・VPG800',c:['160GB','320GB','640GB'],w:6},
 {m:'NX-A1PRO',k:'CFexpress Type A',t:'CFexpress Type A',n:'VPG400',c:['40GB','80GB','160GB','320GB','640GB'],w:4},
@@ -192,8 +201,8 @@ const KEY='mynx.v1';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,10);
-let S={cards:[],cameras:[],gacha:{}},storeOK=true;
-try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);S.cards=d.cards||[];S.cameras=d.cameras||[];S.gacha=d.gacha||{}}}catch(e){storeOK=false}
+let S={cards:[],cameras:[],gacha:{},profile:{}},storeOK=true;
+try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);S.cards=d.cards||[];S.cameras=d.cameras||[];S.gacha=d.gacha||{};S.profile=d.profile||{}}}catch(e){storeOK=false}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){storeOK=false}};
 
 const T=(()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())})();
@@ -218,12 +227,12 @@ function calc(c){
 }
 const shopLabel=c=>c.shop==='量販店'?(c.store||'家電量販店・カメラ店'):(SHOPN[c.shop]||c.shop);
 const caps=m=>[...((MODELS.find(x=>x.m===m)||{}).c||[]),'分からない'];
-const camLabel=id=>{const k=S.cameras.find(x=>x.id===id);return k?`${k.maker} ${k.model}`.trim():''};
+const camLabel=id=>{const k=S.cameras.find(x=>x.id===id);return k?`${k.maker} ${k.model||''}`.trim():''};
 const icon=t=>t.startsWith('micro')?'<svg width="40" height="52" viewBox="0 0 44 56" aria-hidden="true"><path d="M10 8h18l6 6v6l-2 2v28H10z" fill="#1F2933"/><rect x="14" y="26" width="14" height="16" rx="2" fill="#008ED2"/></svg>':t.includes('Type A')?'<svg width="40" height="52" viewBox="0 0 44 56" aria-hidden="true"><rect x="6" y="6" width="32" height="44" rx="4" fill="#2B3440"/><rect x="11" y="16" width="22" height="22" rx="2" fill="#F5C518"/></svg>':t.includes('Type B')?'<svg width="40" height="52" viewBox="0 0 44 56" aria-hidden="true"><rect x="2" y="2" width="40" height="52" rx="4" fill="#2B3440"/><rect x="8" y="14" width="28" height="30" rx="2" fill="#008ED2"/><path d="M30 6l4 6h-8z" fill="#9AA5B1"/></svg>':'<svg width="40" height="52" viewBox="0 0 44 56" aria-hidden="true"><path d="M6 2h22l14 14v36a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#1F2933"/><rect x="9" y="22" width="26" height="24" rx="2" fill="#008ED2"/></svg>';
 
 function sample(){
  const ids=[uid(),uid()];
- S.cameras=[{id:ids[0],maker:'ソニー',model:'α7 IV'},{id:ids[1],maker:'ソニー',model:'FX3'}];
+ S.cameras=[{id:ids[0],maker:'ソニー',model:'α7 IV',sensor:'フルサイズ'},{id:ids[1],maker:'ソニー',model:'FX3',sensor:'フルサイズ'}];
  const d=(y,m,dd)=>iso(new Date(T.getFullYear()-y,T.getMonth()-m,T.getDate()-dd));
  S.cards=[
  {id:uid(),model:'NX-F2PRO',cap:'128GB',shop:'量販店',store:'ヨドバシカメラ',date:d(5,0,20),nick:'サブ機',cam:ids[1],refurb:false},
@@ -282,7 +291,7 @@ function vRegister(){
  <div class="box"><label class="l" for="nick">4. 呼び名 <span class="opt">任意</span></label>
  <input type="text" id="nick" value="${esc(f.nick)}" placeholder="例：メイン機 スロット1" maxlength="30">
  <div class="seg">${['メイン機','サブ機','予備'].map(s=>`<button type="button" data-nick="${s}" aria-pressed="false">${s}</button>`).join('')}</div>
- <label class="muted" for="cam">使うカメラ（任意）</label><select id="cam"><option value="">選ばない</option>${S.cameras.map(k=>`<option value="${k.id}" ${f.cam===k.id?'selected':''}>${esc(k.maker+' '+k.model)}</option>`).join('')}</select>
+ <label class="muted" for="cam">使うカメラ（任意）</label><select id="cam"><option value="">選ばない</option>${S.cameras.map(k=>`<option value="${k.id}" ${f.cam===k.id?'selected':''}>${esc((k.maker+' '+(k.model||'')).trim())}</option>`).join('')}</select>
  <a href="#cameras" class="muted">カメラを登録・編集する ›</a></div>
  <p class="err" id="err" hidden></p>
  <button class="btn" type="submit">${edit?'変更を保存する':'登録する'}</button>
@@ -311,20 +320,22 @@ function vNotices(){
 }
 
 const LENS=(cls)=>`<svg class="lens ${cls}" viewBox="0 0 220 220" role="img" aria-label="ガチャのレンズ"><circle cx="110" cy="110" r="104" fill="#121316" stroke="#008ED2" stroke-width="6"/><circle cx="110" cy="110" r="90" fill="#0B3A5C"/><g class="blades">${[0,60,120,180,240,300].map(a=>`<path d="M110 110 L110 26 A84 84 0 0 1 182.7 68 Z" fill="${a%120?'#1E7FC0':'#2A95D8'}" stroke="#0B3A5C" stroke-width="4" transform="rotate(${a} 110 110)"/>`).join('')}</g><circle cx="110" cy="110" r="14" fill="#0B3A5C" stroke="#BFE3F8" stroke-width="3"/></svg>`;
+const req=()=>({card:S.cards.length>0,cam:S.cameras.length>0,prof:!!(S.profile.gender&&S.profile.age)});
+const CHK=(ok,label,href,todo)=>`<a class="chk ${ok?'done':''}" href="${href}"><span class="mark" aria-hidden="true">${ok?'<svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7" fill="none" stroke="#1B1C1F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}</span><span class="t"><b>${label}</b><small>${ok?'登録済み':todo}</small></span><span class="st">${ok?'完了':'未完了 ›'}</span></a>`;
 function vGacha(){
- const g=S.gacha[UID],n=S.cards.length;
- const rule=`<p class="rule">・製品を1つ以上登録した方が対象です。1つのLINEアカウントにつき1回だけ引けます。<br>・当たりはNX-F2SE128G（100人に1人）。当選した方には、公式ストアで使える無料クーポンをお渡しします。<br>・試作品のため、判定はこのスマホの中だけで行っています（本番ではサーバーで「100人ごとに必ず1人」になるよう判定します）。</p>`;
+ const g=S.gacha[UID],q=req(),all=q.card&&q.cam&&q.prof,left=[q.card,q.cam,q.prof].filter(x=>!x).length;
+ const rule=`<p class="rule">・上の3つをすべて登録した方が対象です。1つのLINEアカウントにつき1回だけ引けます。<br>・当たりはNX-F2SE128G（500人に1人）。当選した方には、公式ストアで使える無料クーポンをお渡しします。<br>・試作品のため、判定はこのスマホの中だけで行っています（本番ではサーバーで「500人ごとに必ず1人」になるよう判定します）。</p>`;
  const test=TEST?`<div class="testbar"><button type="button" id="gWin">テスト：当たりで引く</button><button type="button" id="gReset">テスト：引き直せるように戻す</button></div>`:'';
  if(g){
   const d=fd(new Date(g.at));
   if(g.win)return`<div class="box gacha">${LENS('win')}<div class="prize"><span class="badge" style="background:#F5C518">当たり</span><span class="big">NX-F2SE128G</span><span class="muted">SDXC UHS-II・V60</span><div class="code">無料クーポンコード：<b>［本番では1人ずつ発行］</b></div><a class="btn" href="https://store.nextorage.net/collections/all" style="width:100%">公式ストアへ</a></div><p class="muted">${d}に引きました。この画面はあとからいつでも見られます。</p>${rule}${test}</div>`;
   return`<div class="box gacha">${LENS('')}<h2>ご参加ありがとうございました</h2><p class="muted">残念ながら今回ははずれでした。<br>${d}に引きました（1つのLINEアカウントにつき1回です）。</p>${rule}${test}</div>`;
  }
- if(!n)return`<div class="box gacha">${LENS('off')}<h2>製品を登録すると<br>ガチャを1回引けます</h2><p class="muted">Nextorageのカードを1つ以上登録してください。</p><a class="btn" href="#register" style="width:100%">製品を登録する</a>${rule}${test}</div>`;
- return`<div class="box gacha">${LENS('')}<h2>ガチャを回そう</h2><p class="muted">100人に1人、NX-F2SE128Gが当たります</p><button class="btn" type="button" id="gSpin" style="width:100%">ガチャを回す</button>${rule}${test}</div>`;
+ const list=`<div class="chks" role="list" aria-label="ガチャを回す条件">${CHK(q.card,'製品を1つ以上登録','#register','型番・購入店舗・購入日を登録')}${CHK(q.cam,'カメラを1台以上登録','#cameras','メーカーを選ぶだけでOK')}${CHK(q.prof,'性別・年代を登録','#cameras','カメラ画面の上で選べます')}</div>`;
+ return`<div class="box gacha">${LENS(all?'':'off')}<h2>${all?'ガチャを回そう':'3つ登録するとガチャを1回引けます'}</h2><p class="muted">500人に1人、NX-F2SE128Gが当たります</p>${list}${all?'<button class="btn" type="button" id="gSpin" style="width:100%">ガチャを回す</button>':`<button class="btn" type="button" disabled style="width:100%;opacity:.45;cursor:not-allowed">あと${left}つ登録で回せます</button>`}${rule}${test}</div>`;
 }
 async function spinGacha(force){
- if(S.gacha[UID]||!S.cards.length)return;
+ {const q=req();if(S.gacha[UID]||!(q.card&&q.cam&&q.prof))return;}
  const b=$('#gSpin');if(b){b.disabled=true;b.textContent='回しています…'}
  const L=document.querySelector('.lens');L&&L.classList.add('spin');
  const win=force||Math.random()<WIN_RATE;
@@ -333,29 +344,35 @@ async function spinGacha(force){
  toast(win?'おめでとうございます！当たりです':'ご参加ありがとうございました');
 }
 function vCameras(){
- return`<div class="box"><h2>お使いのカメラ</h2><p class="muted">登録しておくと、カードに「どのカメラで使っているか」を付けられます。本番では、新しいカメラに合うカードのご案内にも使う想定です。</p>
- ${S.cameras.length?S.cameras.map(k=>`<div class="radio" style="justify-content:space-between;cursor:default"><span>${esc(k.maker)} <b>${esc(k.model)}</b></span><button type="button" class="btn ghost" style="min-height:40px" data-camdel="${k.id}">削除</button></div>`).join(''):'<p class="muted">まだ登録されていません</p>'}</div>
+ const P=S.profile;
+ return`<div class="box"><h2>あなたについて</h2><p class="muted">ガチャの参加条件です。お知らせの内容を合わせるために使います。</p>
+ <p class="l" style="margin:4px 0 0">性別 <span class="req">必須</span></p><div class="seg" role="group" aria-label="性別">${GENDERS.map(x=>`<button type="button" data-gender="${x}" aria-pressed="${P.gender===x}">${x}</button>`).join('')}</div>
+ <p class="l" style="margin:8px 0 0">年代 <span class="req">必須</span></p><div class="seg" role="group" aria-label="年代">${AGES.map(x=>`<button type="button" data-age="${x}" aria-pressed="${P.age===x}">${x}</button>`).join('')}</div></div>
+ <div class="box"><h2>お使いのカメラ</h2><p class="muted">1台以上の登録がガチャの参加条件です。カードに「どのカメラで使っているか」も付けられます。</p>
+ ${S.cameras.length?S.cameras.map(k=>`<div class="radio" style="justify-content:space-between;cursor:default"><span>${esc(k.maker)} <b>${esc(k.model||'')}</b>${k.sensor?`<small class="muted" style="display:block">${esc(k.sensor)}</small>`:''}</span><button type="button" class="btn ghost" style="min-height:40px" data-camdel="${k.id}">削除</button></div>`).join(''):'<p class="muted">まだ登録されていません</p>'}</div>
  <form id="cf" class="box" novalidate><h3>カメラを追加</h3>
- <label class="muted" for="mk">メーカー</label><select id="mk">${MAKERS.map(m=>`<option>${m}</option>`).join('')}</select>
- <label class="muted" for="md">機種名</label><input type="text" id="md" placeholder="例：α7 IV、EOS R5、Z 8" maxlength="30">
+ <label class="l" for="mk">メーカー <span class="req">必須</span></label><select id="mk"><option value="">選ぶ</option>${MAKERS.map(m=>`<option>${m}</option>`).join('')}</select>
+ <p class="l" style="margin:4px 0 0">センサーサイズ <span class="opt">任意</span></p><div class="seg" role="group" aria-label="センサーサイズ">${SENSORS.map(x=>`<button type="button" data-sensor="${x}" aria-pressed="${CF.sensor===x}">${x}</button>`).join('')}</div>
+ <label class="l" for="md">機種名 <span class="opt">任意</span></label><input type="text" id="md" placeholder="例：α7 IV、EOS R5、Z 8" maxlength="30">
  <p class="err" id="cerr" hidden></p><button class="btn" type="submit">追加する</button></form>`;
 }
-
+let CF={sensor:''};
 let adminSrc='sample';
 function sampleMembers(){
  let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
  const pick=(a,w)=>{let x=r()*w.reduce((p,q)=>p+q,0);for(let i=0;i<a.length;i++){if((x-=w[i])<0)return a[i]}return a[0]};
- const cards=[];
- for(let u=0;u<120;u++){const n=1+Math.floor(r()*3),mk=pick(MAKERS,[52,14,12,9,5,3,2,1,2]);
+ const cards=[],mem=[];
+ for(let u=0;u<120;u++){const n=1+Math.floor(r()*3),mk=pick(MAKERS,[52,14,12,9,5,3,2,1,2]);mem.push({gender:pick(GENDERS,[78,17,1,4]),age:pick(AGES,[3,14,22,25,20,11,5]),sensor:pick(SENSORS,[48,26,8,4,4,10])});
   for(let i=0;i<n;i++){const m=pick(MODELS.map(x=>x.m),MODELS.map(x=>x.w||1));const mo=Math.floor(r()*74);
    cards.push({u,model:m,shop:pick(['Amazon','量販店','公式ストア','その他'],[52,33,10,5]),date:iso(addM(T,-mo)),refurb:false,maker:mk})}}
- return{members:120,cards};
+ return{members:120,cards,mem};
 }
 function agg(rows){const m={};rows.forEach(k=>m[k]=(m[k]||0)+1);return Object.entries(m).sort((a,b)=>b[1]-a[1])}
 function bars(list,cls){const mx=Math.max(1,...list.map(x=>x[1])),tot=list.reduce((p,q)=>p+q[1],0)||1;return`<div class="bars">${list.map(([k,v],i)=>`<div class="br"><span>${esc(k)}</span><span class="t"><i class="${typeof cls==='function'?cls(k,i):''}" style="width:${v/mx*100}%"></i></span><em>${Math.round(v/tot*100)}%</em></div>`).join('')}</div>`}
 function vAdmin(){
  let cards,members;
- if(adminSrc==='sample'){const d=sampleMembers();cards=d.cards;members=d.members}
+ let mem;
+ if(adminSrc==='sample'){const d=sampleMembers();cards=d.cards;members=d.members;mem=d.mem}
  else{cards=S.cards.map(c=>({...c,maker:(S.cameras.find(k=>k.id===c.cam)||{}).maker||'未登録'}));members=S.cards.length?1:0}
  const ks=cards.map(c=>({c,k:calc(c)}));
  const avg=ks.length?ks.reduce((p,q)=>p+q.k.m,0)/ks.length/12:0;
@@ -364,6 +381,8 @@ function vAdmin(){
  const shops=agg(cards.map(c=>c.shop==='量販店'?'量販店・カメラ店':c.shop));
  const models=agg(cards.map(c=>c.model)).slice(0,8);
  const makers=agg(cards.map(c=>c.maker));
+ if(!mem)mem=S.profile.gender||S.cameras.length?[{gender:S.profile.gender||'未登録',age:S.profile.age||'未登録',sensor:(S.cameras[0]||{}).sensor||'未登録'}]:[];
+ const genders=agg(mem.map(m=>m.gender)),ages=AGES.map(a=>[a,mem.filter(m=>m.age===a).length]).filter(x=>x[1]||adminSrc==='sample'),sensors=agg(mem.map(m=>m.sensor||'未登録'));
  return`<div class="src" role="group" aria-label="集計するデータ"><span class="muted">集計するデータ：</span><div class="seg"><button type="button" data-src="sample" aria-pressed="${adminSrc==='sample'}">サンプル（120人）</button><button type="button" data-src="mine" aria-pressed="${adminSrc==='mine'}">このブラウザの登録</button></div></div>
  ${adminSrc==='sample'?'<p class="muted">サンプルは説明用に作った架空のデータです。本番では全会員の登録が集まります。</p>':'<p class="muted">試作品では登録がこのブラウザにだけ保存されるため、あなたの登録分だけを集計しています。</p>'}
  <div class="kpis"><div class="kpi"><span>会員数</span><b>${members}</b></div><div class="kpi"><span>登録カード</span><b>${cards.length}</b></div><div class="kpi"><span>平均使用年数</span><b>${avg.toFixed(1)}年</b></div><div class="kpi"><span>買い替え推奨（5年以上）</span><b style="color:var(--bad)">${years[5][1]}枚</b></div></div>
@@ -372,6 +391,9 @@ function vAdmin(){
  <div class="box"><h3>購入店舗別</h3><p class="muted">Amazon・量販店・カメラ店の購入者が見えるようになる</p>${bars(shops)}</div>
  <div class="box"><h3>型番別（上位8）</h3>${bars(models)}</div>
  <div class="box"><h3>カメラのメーカー別</h3><p class="muted">メーカー別の配信に使える</p>${bars(makers)}</div>
+ <div class="box"><h3>性別</h3><p class="muted">ガチャの参加条件で集まる</p>${bars(genders)}</div>
+ <div class="box"><h3>年代</h3>${bars(ages)}</div>
+ <div class="box"><h3>センサーサイズ</h3><p class="muted">任意項目。上位機への案内に使える</p>${bars(sensors)}</div>
  </div>`;
 }
 
@@ -406,6 +428,9 @@ document.addEventListener('click',e=>{
  else if(b.dataset.nick){F.nick=b.dataset.nick;$('#nick').value=F.nick}
  else if(b.dataset.camdel){S.cameras=S.cameras.filter(k=>k.id!==b.dataset.camdel);S.cards.forEach(c=>{if(c.cam===b.dataset.camdel)c.cam=''});save();route()}
  else if(b.dataset.src){adminSrc=b.dataset.src;route()}
+ else if(b.dataset.gender){S.profile.gender=b.dataset.gender;save();rerender()}
+ else if(b.dataset.age){S.profile.age=b.dataset.age;save();rerender()}
+ else if(b.dataset.sensor){CF.sensor=CF.sensor===b.dataset.sensor?'':b.dataset.sensor;document.querySelectorAll('[data-sensor]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.sensor===CF.sensor))}
  else if(b.id==='gSpin'){spinGacha(false)}
  else if(b.id==='gWin'){if(S.gacha[UID]){delete S.gacha[UID];save()}route();spinGacha(true)}
  else if(b.id==='gReset'){delete S.gacha[UID];save();route()}
@@ -432,8 +457,8 @@ document.addEventListener('submit',e=>{
   save();const was=edit;edit=null;location.hash='#cards';toast(was?'変更を保存しました':'カードを登録しました。保証が3か月延長されます');
  }
  if(e.target.id==='cf'){
-  const md=$('#md').value.trim();if(!md){const x=$('#cerr');x.textContent='機種名を入れてください';x.hidden=false;return}
-  S.cameras.push({id:uid(),maker:$('#mk').value,model:md});save();route();toast('カメラを追加しました');
+  const mk=$('#mk').value;if(!mk){const x=$('#cerr');x.textContent='メーカーを選んでください';x.hidden=false;return}
+  S.cameras.push({id:uid(),maker:mk,model:$('#md').value.trim(),sensor:CF.sensor});CF={sensor:''};save();route();toast('カメラを追加しました');
  }
 });
 addEventListener('hashchange',route);
